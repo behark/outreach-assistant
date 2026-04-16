@@ -10,6 +10,7 @@ async def send_whatsapp_message(profile_dir: str, phone: str, message: str):
             print("Attempting to connect to existing Chrome on port 9222...")
             browser = await p.chromium.connect_over_cdp("http://localhost:9222")
             context = browser.contexts[0]
+            browser_launched = False
             print("Connected to existing Chrome instance.")
         except Exception:
             print("No existing Chrome found on port 9222. Launching new instance...")
@@ -23,6 +24,7 @@ async def send_whatsapp_message(profile_dir: str, phone: str, message: str):
                 ]
             )
             context = browser
+            browser_launched = True
         
         page = await context.new_page()
         
@@ -39,19 +41,13 @@ async def send_whatsapp_message(profile_dir: str, phone: str, message: str):
             # WhatsApp takes time to load the chat
             print(f"Waiting for WhatsApp to load chat for {phone}...")
             
-            # Use wait_for_selector with a race condition or just check both
-            # Actually, we can wait for either the send button OR the dialog
+            # Use wait_for_selector with a race condition
             try:
-                # Wait for either the send button or an error dialog
-                result = await asyncio.wait_for(
-                    asyncio.gather(
-                        page.wait_for_selector(send_button_selector),
-                        page.wait_for_selector(invalid_modal_selector)
-                    ),
-                    timeout=60
-                )
-            except asyncio.TimeoutError:
-                raise Exception("Timeout waiting for WhatsApp to load.")
+                # We wait for either the chat to load OR the invalid number dialog
+                # Short timeout for the dialer since if it's there it's usually fast
+                await page.wait_for_selector(f"{send_button_selector}, {invalid_modal_selector}", timeout=60000)
+            except Exception as e:
+                raise Exception(f"Timeout waiting for WhatsApp to load: {e}")
 
             # Check if the "invalid" modal is present
             if await page.query_selector(invalid_modal_selector):
@@ -71,7 +67,10 @@ async def send_whatsapp_message(profile_dir: str, phone: str, message: str):
             print(f"Failed to send message to {phone}: {e}")
             raise e
         finally:
-            await browser.close()
+            await page.close()
+            # ONLY close browser if we were the ones who launched it
+            if 'browser_launched' in locals() and browser_launched:
+                await browser.close()
 
 if __name__ == "__main__":
     if len(sys.argv) < 4:

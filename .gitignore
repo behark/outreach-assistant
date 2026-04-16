@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.csv
+.env
+.outreach-bot-chrome/
+.whatsapp-bot-profile-chrome/
+node_modules/
+.next/
+out/
+build/
+dist/
+.vercel
