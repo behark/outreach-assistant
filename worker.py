@@ -4,10 +4,10 @@ import random
 import psycopg2
 import psycopg2.extras
 from pathlib import Path
-from whatsapp_sender import send_whatsapp_message
+from whatsapp_sender import DuplicateMessage, send_whatsapp_message
 
 DATABASE_URL = "postgresql://neondb_owner:npg_WESpO76YCcGH@ep-wispy-voice-aju8h352.c-3.us-east-2.aws.neon.tech/neondb?sslmode=require"
-PROFILE_DIR = "/home/behar/.outreach-bot-chrome"
+PROFILE_DIR = "/home/behar/.whatsapp-bot-profile-chrome"
 
 # Porting buildMessage logic back to Python for the worker
 TEMPLATES = {
@@ -64,19 +64,56 @@ async def process_queue():
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
             
-            # Find queued or failed leads (so we can retry)
+            # Atomic pickup of leads to prevent duplicates if multiple workers run.
+            # We "lock" the lead by inserting a 'sending' status in a CTE.
             cur.execute("""
-                SELECT l.*, h.template, h.language, h.timestamp_utc
-                FROM outreach_leads l
-                JOIN (
+                WITH latest_statuses AS (
                     SELECT DISTINCT ON (lead_key) lead_key, status, template, language, timestamp_utc
                     FROM outreach_status_history
                     ORDER BY lead_key, timestamp_utc DESC
-                ) h ON l.lead_key = h.lead_key
-                WHERE h.status IN ('queued_for_sending', 'failed')
-                ORDER BY h.timestamp_utc ASC
-                LIMIT 5;
+                ),
+                target_leads AS (
+                    SELECT l.id as lead_id, l.lead_key, s.template, s.language
+                    FROM outreach_leads l
+                    JOIN latest_statuses s ON l.lead_key = s.lead_key
+                    WHERE (s.status IN ('queued_for_sending', 'failed') OR (s.status = 'sending' AND s.timestamp_utc < CURRENT_TIMESTAMP - INTERVAL '20 minutes'))
+                      AND l.phone IS NOT NULL AND l.phone != ''
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM outreach_status_history h2
+                          WHERE h2.lead_key = l.lead_key
+                            AND h2.template = s.template
+                            AND h2.status IN (
+                                'sent_by_user',
+                                'duplicate_skipped',
+                                'replied',
+                                'followup_needed',
+                                'closed_won',
+                                'closed_lost'
+                            )
+                      )
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM outreach_status_history h3
+                          WHERE h3.lead_key = l.lead_key
+                            AND h3.status IN ('replied', 'closed_won', 'closed_lost')
+                      )
+                    ORDER BY s.timestamp_utc ASC
+                    LIMIT 5
+                    FOR UPDATE OF l SKIP LOCKED
+                ),
+                locked_rows AS (
+                    INSERT INTO outreach_status_history (lead_key, timestamp_utc, status, template, language, note)
+                    SELECT lead_key, CURRENT_TIMESTAMP, 'sending', template, language, 'Worker locked this lead for sending'
+                    FROM target_leads
+                    RETURNING lead_key
+                )
+                SELECT l.*, t.template, t.language
+                FROM outreach_leads l
+                JOIN target_leads t ON l.lead_key = t.lead_key
+                JOIN locked_rows lr ON l.lead_key = lr.lead_key;
             """)
+            conn.commit()
             
             queued_leads = cur.fetchall()
             cur.close()
@@ -90,7 +127,11 @@ async def process_queue():
             print(f"Found {len(queued_leads)} leads to process.")
             
             for lead in queued_leads:
-                print(f"[{lead['lead_key']}] Sending automated message to {lead['name']}...")
+                if not lead.get("phone"):
+                    print(f"[{lead['lead_key']}] Skipping {lead['name']} — no phone number.")
+                    continue
+
+                print(f"[{lead['lead_key']}] Sending automated message to {lead['name']} ({lead['phone']})...")
                 message = get_message(lead, lead["template"], lead["language"])
                 
                 try:
@@ -108,6 +149,18 @@ async def process_queue():
                     conn.close()
                     print(f"Successfully sent and updated {lead['name']}")
                     
+                except DuplicateMessage as e:
+                    print(f"Skipped duplicate send for {lead['name']}: {e}")
+                    conn = psycopg2.connect(DATABASE_URL)
+                    cur = conn.cursor()
+                    cur.execute("""
+                        INSERT INTO outreach_status_history (lead_key, timestamp_utc, status, template, language, note)
+                        VALUES (%s, CURRENT_TIMESTAMP, %s, %s, %s, %s)
+                    """, (lead["lead_key"], "duplicate_skipped", lead["template"], lead["language"], "Duplicate outgoing message detected in WhatsApp chat"))
+                    conn.commit()
+                    cur.close()
+                    conn.close()
+
                 except Exception as e:
                     error_msg = str(e)
                     print(f"Failed to send to {lead['name']}: {error_msg}")
