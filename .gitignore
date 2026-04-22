@@ -1,7 +1,10 @@
 .venv/
 __pycache__/
 *.csv
+*.log
+*.pid
 .env
+.braingrid/
 .outreach-bot-chrome/
 .whatsapp-bot-profile-chrome/
 node_modules/

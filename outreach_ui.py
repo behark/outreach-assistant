@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, List
 
+from templates import TEMPLATES
 from outreach_assistant import (
     Lead,
     append_status,
@@ -232,6 +233,7 @@ HTML = """<!doctype html>
               <option value="">All</option>
               <option value="prepared">prepared</option>
               <option value="sent_by_user">sent_by_user</option>
+              <option value="automated_sent">automated_sent</option>
               <option value="replied">replied</option>
               <option value="followup_needed">followup_needed</option>
               <option value="closed_won">closed_won</option>
@@ -295,7 +297,8 @@ HTML = """<!doctype html>
               <div class="muted" id="lastStatus">No status yet.</div>
               <div class="status-row" style="margin-top:12px;">
                 <button data-status="prepared">Prepared</button>
-                <button data-status="sent_by_user">Sent</button>
+                <button data-status="sent_by_user">Sent Manual</button>
+                <button data-status="automated_sent">Sent Auto</button>
                 <button data-status="replied">Replied</button>
                 <button data-status="followup_needed">Follow-up</button>
                 <button data-status="closed_won">Won</button>
@@ -442,7 +445,7 @@ HTML = """<!doctype html>
             body: JSON.stringify({ lead_key: lead.lead_key, message: el('messageBox').value })
           });
           alert('Message sent successfully!');
-          await updateStatus('sent_by_user');
+          await updateStatus('automated_sent');
         });
       } catch (e) {
         alert('Error: ' + e.message);

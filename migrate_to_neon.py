@@ -58,6 +58,20 @@ def migrate():
                     lead_key, timestamp_utc, template, language, status, note
                 ) VALUES %s
             """, status_data)
+            cur.execute("""
+                INSERT INTO outreach_latest_status (lead_key, timestamp_utc, template, language, status, note)
+                SELECT DISTINCT ON (lead_key) lead_key, timestamp_utc, template, language, status, note
+                FROM outreach_status_history
+                ORDER BY lead_key, timestamp_utc DESC
+                ON CONFLICT (lead_key) DO UPDATE SET
+                    timestamp_utc = EXCLUDED.timestamp_utc,
+                    template = EXCLUDED.template,
+                    language = EXCLUDED.language,
+                    status = EXCLUDED.status,
+                    note = EXCLUDED.note,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE outreach_latest_status.timestamp_utc <= EXCLUDED.timestamp_utc
+            """)
         print("Status history migrated.")
     
     conn.commit()

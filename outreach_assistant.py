@@ -17,6 +17,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
+# Import templates from centralized module
+from templates import TEMPLATES
+
 
 COLUMN_ALIASES: Dict[str, List[str]] = {
     "name": ["name", "business", "business_name", "company", "title"],
@@ -35,198 +38,24 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
     "google_maps_url": ["google_maps_url", "googlemapsurl", "maps_url", "google_maps"],
 }
 
-
-TEMPLATES: Dict[str, Dict[str, str]] = {
-    "generic": {
-        "en": textwrap.dedent(
-            """\
-            Hi {contact_name}, I checked out {name}.
-
-            You do good work, but your online presence could bring you more {goal} with a cleaner layout and a stronger call to action.
-
-            I build fast, professional websites for local businesses in 5-7 days.
-
-            I noticed 2-3 things you could improve right away. Want me to send them here?
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Përshëndetje! E pashë {name} dhe më la përshtypje puna juaj.
-
-            Mendoj që me një prezencë më profesionale online mund të merrni më shumë {goal}.
-
-            Unë krijoj faqe interneti për biznese lokale brenda 5-7 ditësh.
-
-            Vura re 2-3 gjëra që mund t'i përmirësoni menjëherë. Dëshironi t'jua dërgoj këtu?
-            """
-        ).strip(),
-    },
-    "no_website": {
-        "en": textwrap.dedent(
-            """\
-            Hi {contact_name}, I came across {name} and noticed you do not have a proper website yet.
-
-            A lot of local customers search online before they call or visit. I build simple, professional websites for local businesses that help them look credible and get more inquiries.
-
-            If you want, I can send you a quick idea for what your website could look like.
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Përshëndetje! E pashë {name} dhe vura re që ende nuk keni një website profesional.
-
-            Shumë klientë kërkojnë online para se të telefonojnë ose të vizitojnë biznesin. Një faqe e thjeshtë dhe profesionale ju ndihmon të dukeni më serioz dhe të merrni më shumë kërkesa.
-
-            Nëse dëshironi, mund t'ju dërgoj një ide të shpejtë se si mund të duket faqja juaj.
-            """
-        ).strip(),
-    },
-    "outdated_website": {
-        "en": textwrap.dedent(
-            """\
-            Hi {contact_name}, I checked the website for {name}.
-
-            Your business looks solid, but the website feels outdated and may be costing you trust and leads.
-
-            I help local businesses redesign their sites into something modern, mobile-friendly, and focused on getting more {goal}.
-
-            If you want, I can send you 3 specific improvements I would make.
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Përshëndetje! E kontrollova faqen e {name}.
-
-            Biznesi juaj duket serioz, por faqja aktuale mund të jetë duke ju humbur besim dhe klientë potencialë.
-
-            Unë ridizajnoj faqe për biznese lokale në diçka moderne, të pastër dhe të optimizuar për telefon.
-
-            Nëse dëshironi, mund t'ju dërgoj 3 përmirësime konkrete që do t'i bëja.
-            """
-        ).strip(),
-    },
-    "booking": {
-        "en": textwrap.dedent(
-            """\
-            Hi {contact_name}, I came across {name}.
-
-            You look like the kind of business that would benefit from a website built around bookings, not just information.
-
-            I design websites for local businesses that make it easier for customers to find you, trust you, and book faster.
-
-            Want me to send a quick idea tailored to your business?
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Përshëndetje! E pashë {name}.
-
-            Duket si biznes që do të përfitonte shumë nga një website i ndërtuar për rezervime, jo vetëm për informacion.
-
-            Unë krijoj faqe që i ndihmojnë klientët t'ju gjejnë më lehtë, t'ju besojnë më shpejt dhe të rezervojnë pa humbur kohë.
-
-            Dëshironi t'ju dërgoj një ide të shpejtë të përshtatur për biznesin tuaj?
-            """
-        ).strip(),
-    },
-    "compliment_demo": {
-        "en": textwrap.dedent(
-            """\
-            Hi {contact_name}, I found {name} online and noticed your strong reviews{rating_phrase}.
-
-            I build websites for local businesses, and I prepared a quick demo idea for you: {demo_url}
-
-            No pressure and no obligation. Want me to send a couple of suggestions with it?
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Përshëndetje! E gjeta {name} online dhe pashë vlerësimet tuaja{rating_phrase}, shumë mbresëlënëse.
-
-            Unë krijoj faqe interneti për biznese lokale dhe kam përgatitur një demo falas vetëm për ju: {demo_url}
-
-            Pa kosto dhe pa asnjë obligim. A dëshironi ta shihni?
-            """
-        ).strip(),
-    },
-    "followup_1": {
-        "en": textwrap.dedent(
-            """\
-            Hi {contact_name}, just following up on my last message about {name}.
-
-            I had a few ideas for how you could improve your online presence and get more {goal}.
-
-            If you want, I can send them in one short message. No pressure.
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Përshëndetje! Po ju shkruaj shkurt si vazhdim i mesazhit tim të fundit për {name}.
-
-            Kam disa ide të thjeshta se si mund ta përmirësoni prezencën online dhe të merrni më shumë {goal}.
-
-            Nëse dëshironi, mund t'jua dërgoj në një mesazh të shkurtër. Pa obligim.
-            """
-        ).strip(),
-    },
-    "followup_2": {
-        "en": textwrap.dedent(
-            """\
-            Hi {contact_name}, one last message from me about {name}.
-
-            I help local businesses get a professional website live in 5-7 days, and I think you would be a strong fit.
-
-            If now is not the right time, no problem. If you want, I can still send you a few free suggestions you can use anytime.
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Përshëndetje! Edhe një mesazh i fundit nga ana ime për {name}.
-
-            Unë ndihmoj bizneset lokale të dalin online me një website profesional në 5-7 ditë dhe mendoj se do t'ju përshtatej mirë.
-
-            Nëse tani nuk është momenti i duhur, nuk ka problem. Nëse dëshironi, mund t'ju dërgoj disa sugjerime falas që mund t'i përdorni kur të doni.
-            """
-        ).strip(),
-    },
-    "reply_positive": {
-        "en": textwrap.dedent(
-            """\
-            Perfect.
-
-            I took a quick look and here are 3 improvements I would suggest for {name}:
-            1. Stronger headline and call to action
-            2. Cleaner mobile layout
-            3. Better structure for trust and inquiries
-
-            If you want, I can send you the package I would recommend for your business.
-            """
-        ).strip(),
-        "sq": textwrap.dedent(
-            """\
-            Perfekt.
-
-            I hodha një sy të shpejtë dhe këto janë 3 përmirësime që do t'i sugjeroja për {name}:
-            1. Titull dhe thirrje më e fortë për veprim
-            2. Pamje më e pastër në telefon
-            3. Strukturë më e mirë për besim dhe kërkesa
-
-            Nëse dëshironi, mund t'ju dërgoj paketën që do t'ju rekomandoja për biznesin tuaj.
-            """
-        ).strip(),
-    },
-}
-
+# Templates are now imported from templates.py at the top
 
 STATUS_CHOICES = {
     "prepared",
     "sent_by_user",
+    "automated_sent",
     "replied",
     "followup_needed",
     "closed_won",
     "closed_lost",
     "skipped",
     "failed",
+}
+
+STATUS_ALIASES = {
+    "sent": "sent_by_user",
+    "manual_sent": "sent_by_user",
+    "auto_sent": "automated_sent",
 }
 
 
@@ -525,7 +354,10 @@ def load_status_rows(path: Path) -> List[Dict[str, str]]:
     if not path.exists():
         return []
     with path.open("r", encoding="utf-8", newline="") as handle:
-        return list(csv.DictReader(handle))
+        rows = list(csv.DictReader(handle))
+    for row in rows:
+        row["status"] = STATUS_ALIASES.get(row.get("status", ""), row.get("status", ""))
+    return rows
 
 
 def latest_status_map(path: Path) -> Dict[str, Dict[str, str]]:
@@ -540,7 +372,11 @@ def latest_status_map(path: Path) -> Dict[str, Dict[str, str]]:
 def parse_status_filter(raw: str) -> set[str]:
     if not raw.strip():
         return set()
-    values = {item.strip() for item in raw.split(",") if item.strip()}
+    values = {
+        STATUS_ALIASES.get(item.strip(), item.strip())
+        for item in raw.split(",")
+        if item.strip()
+    }
     invalid = values - STATUS_CHOICES
     if invalid:
         raise ValueError(f"Unsupported statuses: {', '.join(sorted(invalid))}")
